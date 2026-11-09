@@ -8,6 +8,10 @@
             <div class="container">
                 <h1>{% if is_update %}Edit Social Work{% else %}Add New Social Works{% endif %}</h1>
                 <form method="post"
+                {% if is_update %}
+                    id="socialwork-edit-form"
+                    data-api-url="{% url 'api:socialwork-detail' socialwork.id %}"
+                {% endif %}
                       action="{% if is_update %}{% url 'main:update_socialworks' socialwork.id %}{% else %}{% url 'main:create_socialworks' %}{% endif %}"
                       class="project-form">
                     {% csrf_token %}
@@ -25,5 +29,58 @@
                 </form>
             </div>
         </section>
+        {% if is_update %}
+        <script>
+        const editForm = document.getElementById('socialwork-edit-form');
+
+        // Kirim perubahan SocialWork ke API dengan PATCH dan token CSRF.
+        editForm.addEventListener('submit', async function(event) {
+            event.preventDefault();
+
+            const submitButton = editForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+
+            try {
+                const fields = new FormData(editForm);
+                const yearValue = fields.get('year');
+                const payload = {
+                    title: fields.get('title'),
+                    description: fields.get('description'),
+                    photo: fields.get('photo'),
+                    year: yearValue ? Number(yearValue) : null,
+                };
+
+                const response = await fetch(editForm.dataset.apiUrl, {
+                    method: 'PATCH',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.cookie
+                            .split(';')
+                            .map(value => value.trim())
+                            .find(value => value.startsWith('csrftoken='))
+                            ?.slice('csrftoken='.length) || '',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const message = Object.values(data)
+                        .flat()
+                        .filter(value => typeof value === 'string')
+                        .join(' ') || `Update gagal (HTTP ${response.status}).`;
+                    throw new Error(message);
+                }
+
+                window.location.href = "{% url 'main:show_socialworks' %}";
+            } catch (error) {
+                showToast('Gagal mengubah Social Work', error.message, 'error');
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+        </script>
+        {% endif %}
     </main>
 {% endblock content %}

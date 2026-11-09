@@ -54,8 +54,12 @@
         {% include "components/socialwork_form_modal.html" %}
     {% endif %}
 
+    {% csrf_token %}
     <script>
-    const BASE_SOCIALWORKS_ENDPOINT = "{% url 'main:get_socialworks_json' %}";
+    const DETAIL_SOCIALWORK_ENDPOINT = "{% url 'api:socialwork-detail' 999999 %}";
+    const STAR_SOCIALWORK_ENDPOINT = "{% url 'api:socialwork-star' 999999 %}";
+    const IS_AUTHENTICATED = "{{ user.is_authenticated|yesno:'true,false' }}" === "true";
+    const BASE_SOCIALWORKS_ENDPOINT = "{% url 'api:socialwork-list' %}";
     const IS_SUPERUSER = "{{ user.is_superuser|yesno:'true,false' }}" === "true";
     const IS_EDITOR = "{{ is_editor|yesno:'true,false' }}" === "true";
 
@@ -82,8 +86,8 @@
     }
 
     function buildSocialWorkCardElement(item) {
-        const sw = item.fields;
-        const swId = item.pk;
+        const sw = item;
+        const swId = item.id;
 
         const articleElement = document.createElement('article');
         articleElement.className = 'experience-card';
@@ -97,18 +101,9 @@
             : '';
 
         const editUrl = "{% url 'main:update_socialworks' 999999 %}".replace('999999', swId);
-        const deleteUrl = "{% url 'main:delete_socialworks' 999999 %}".replace('999999', swId);
-        const starUrl = "{% url 'main:toggle_socialwork_star' 999999 %}".replace('999999', swId);
 
         const editHtml = (IS_SUPERUSER || IS_EDITOR)
             ? `<a href="${editUrl}" class="button button-secondary">Edit</a>`
-            : '';
-
-        const deleteHtml = IS_SUPERUSER
-            ? `<form method="post" action="${deleteUrl}" style="display:inline;">
-                {% csrf_token %}
-                <button type="submit" class="button button-danger" onclick="return confirm('Yakin ingin menghapus social work ini?');">Hapus</button>
-            </form>`
             : '';
 
         const isStarredClass = sw.is_starred ? " is-starred" : "";
@@ -116,6 +111,23 @@
         const starTitle = sw.star_count > 0
             ? `Dibintangi oleh ${escapeHtml(sw.starred_by_names)}`
             : "Jadilah yang pertama memberi star";
+
+        const deleteHtml = IS_SUPERUSER
+            ? `<button type="button" class="button button-danger"
+                data-action="delete" data-id="${escapeHtml(swId)}">Hapus</button>`
+            : '';
+
+        const starHtml = IS_AUTHENTICATED
+            ? `<button type="button" class="button button-star${isStarredClass}"
+                data-action="star" data-id="${escapeHtml(swId)}"
+                title="${starTitle}">
+                <span aria-hidden="true">★</span>
+                ${starText}
+                <span class="star-count">${sw.star_count}</span>
+            </button>`
+            : `<a href="{% url 'main:login' %}" class="button">
+                Login untuk memberi star (${sw.star_count})
+            </a>`;
 
         articleElement.innerHTML = `
             ${imageHtml}
@@ -125,16 +137,7 @@
             <div class="project-card-actions">
                 <div class="project-actions">
                     ${editHtml}
-                    <form method="post" action="${starUrl}" class="star-form">
-                        {% csrf_token %}
-                        <button type="submit"
-                                class="button button-star${isStarredClass}"
-                                title="${starTitle}">
-                            <span aria-hidden="true">★</span>
-                            ${starText}
-                            <span class="star-count">${sw.star_count}</span>
-                        </button>
-                    </form>
+                    ${starHtml}
                     ${deleteHtml}
                 </div>
             </div>
@@ -151,7 +154,8 @@
 
         try {
             displayPageSection({ showLoading: true });
-            const url = searchQuery ? `${BASE_SOCIALWORKS_ENDPOINT}?title=${encodeURIComponent(searchQuery)}` : BASE_SOCIALWORKS_ENDPOINT;
+            const url = new URL(BASE_SOCIALWORKS_ENDPOINT, window.location.origin);
+            if (searchQuery) url.searchParams.set('title', searchQuery);
             const response = await fetch(url, {
                 headers: { 'Accept': 'application/json' },
                 signal: socialworksAbortController.signal,
@@ -193,7 +197,6 @@
         fetchSocialWorks(searchInput.value.trim());
     });
 
-        const CREATE_SOCIALWORK_ENDPOINT = "{% url 'main:create_socialwork_ajax' %}";
     const socialworkForm = document.getElementById('socialwork-form');
 
     // ambil token csrf dari cookie
@@ -212,11 +215,62 @@
         return cookieValue;
     }
 
+    // Delegasikan aksi kartu agar tombol tetap berfungsi setelah daftar dirender ulang
+    gridContainer.addEventListener('click', async function(event) {
+        const button = event.target.closest('button[data-action]');
+        if (!button || button.disabled) return;
+
+        const action = button.dataset.action;
+        const isStar = action === 'star';
+
+        if (action === 'delete' &&
+            !window.confirm('Yakin ingin menghapus social work ini?')) {
+            return;
+        }
+
+        const endpointPattern = isStar
+            ? STAR_SOCIALWORK_ENDPOINT
+            : DETAIL_SOCIALWORK_ENDPOINT;
+        const url = endpointPattern.replace('999999', button.dataset.id);
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch(url, {
+                method: isStar ? 'POST' : 'DELETE',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+            });
+
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                const message = Object.values(data)
+                    .flat()
+                    .filter(value => typeof value === 'string')
+                    .join(' ') || `Request gagal (HTTP ${response.status}).`;
+                throw new Error(message);
+            }
+
+            showToast(
+                'Berhasil',
+                isStar ? 'Star berhasil diperbarui.' : 'Social work berhasil dihapus.',
+                'success',
+            );
+            await fetchSocialWorks(searchInput.value.trim());
+        } catch (error) {
+            showToast('Request gagal', error.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     function closeSocialworkModal() {
         document.getElementById("add-socialwork-modal").hidePopover();
     }
 
-    // kirim form modal pakai fetch
+    // Kirim data modal ke API DRF sebagai JSON
     async function addSocialWork(event) {
         event.preventDefault();
 
@@ -224,26 +278,40 @@
         submitButton.disabled = true;
 
         try {
-            const response = await fetch(CREATE_SOCIALWORK_ENDPOINT, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': getCookie('csrftoken') },
-                body: new FormData(socialworkForm),
-            });
-            const result = await response.json().catch(() => ({}));
+            const fields = new FormData(socialworkForm);
+            const yearValue = fields.get('year');
+            const payload = {
+                title: fields.get('title'),
+                description: fields.get('description'),
+                photo: fields.get('photo'),
+                year: yearValue ? Number(yearValue) : null,
+            };
 
-            if (response.ok) {
-                socialworkForm.reset();
-                closeSocialworkModal();
-                showToast('Berhasil', 'Social work baru berhasil ditambahkan!', 'success');
-                fetchSocialWorks(searchInput.value.trim());
-            } else {
-                const errorMessages = result.errors
-                    ? Object.values(result.errors).flat().map(error => error.message)
-                    : [result.message || `Terjadi kesalahan (status ${response.status}).`];
-                showToast('Gagal menambahkan social work', errorMessages.join(' '), 'error');
+            const response = await fetch(BASE_SOCIALWORKS_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const message = Object.values(data)
+                    .flat()
+                    .filter(value => typeof value === 'string')
+                    .join(' ') || `Request gagal (HTTP ${response.status}).`;
+                throw new Error(message);
             }
+
+            socialworkForm.reset();
+            closeSocialworkModal();
+            showToast('Berhasil', 'Social work baru berhasil ditambahkan!', 'success');
+            await fetchSocialWorks(searchInput.value.trim());
         } catch (error) {
-            showToast('Gagal menambahkan social work', 'Tidak dapat terhubung ke server. Silakan coba lagi.', 'error');
+            showToast('Gagal menambahkan social work', error.message, 'error');
         } finally {
             submitButton.disabled = false;
         }
