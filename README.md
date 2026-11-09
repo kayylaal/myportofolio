@@ -151,3 +151,57 @@ Bagian spesifik yang dibantu AI: memahami cara implementasi dari tutorial sebelu
 Keterbatasan AI + perbaikan manual: untuk mengecek semua edge cases untuk tiap role, dan kadang ada yang ternyata miss aku harus cek manual dan benerin
 
 Chat/log AI: https://chatgpt.com/share/6ac3b3c7-b494-83ec-adca-35962ada107f
+
+### Tugas 6
+
+Fitur baru: API Django REST Framework untuk Social Works. API menyediakan daftar, detail, pencarian berdasarkan judul, tambah, edit, hapus, dan toggle star. Halaman `/socialworks/` memakai API tersebut melalui Fetch API. Data Social Work tetap memakai model dan database yang sudah ada.
+
+Hak akses API:
+- Pengunjung dapat membaca daftar dan detail, tetapi tidak dapat mengubah data atau memberi star
+- Pengguna biasa dapat membaca dan memberi/membatalkan star
+- Editor dapat membaca, memberi/membatalkan star, serta mengedit dengan PUT/PATCH. Editor tidak dapat membuat atau menghapus data
+- Superuser dapat membaca, memberi/membatalkan star, membuat, mengedit, dan menghapus data
+
+Endpoint Social Work:
+- `GET /api/v1/socialworks/` — daftar; gunakan `?title=...` untuk pencarian
+- `POST /api/v1/socialworks/` — tambah data
+- `GET /api/v1/socialworks/<id>/` — detail
+- `PUT/PATCH /api/v1/socialworks/<id>/` — ubah data
+- `DELETE /api/v1/socialworks/<id>/` — hapus data
+- `POST /api/v1/socialworks/<id>/star/` — beri atau batalkan star
+
+#### Cara menjalankan dan menguji
+
+1. Aktifkan environment dan pasang dependency dari `requirements.txt` bila diperlukan
+2. Jalankan migrasi: `./env/bin/python manage.py migrate`
+3. Jalankan test: `./env/bin/python manage.py test main`
+4. Periksa konfigurasi: `./env/bin/python manage.py check`
+5. Jalankan server: `./env/bin/python manage.py runserver`
+6. Buka `/socialworks/` untuk halaman Social Works dan `/api/v1/socialworks/` untuk
+   Browsable API
+
+Test API mencakup pembacaan dan pencarian, validasi input, star, hak akses pengunjung, pengguna biasa, Editor, dan superuser, serta pemeriksaan CSRF. Saat terakhir dijalankan, `python manage.py test main` lulus dengan 31 test dan `python manage.py check` tidak
+menemukan masalah. Peringatan direktori `staticfiles` belum tersedia muncul saat test, tetapi tidak menggagalkan test.
+
+#### Pertanyaan reflektif
+
+1. REST adalah gaya perancangan API yang memperlakukan data sebagai resource dan menggunakan HTTP method untuk menyatakan tindakan. Contohnya, URL `/api/v1/socialworks/` menunjuk kumpulan Social Work, sedangkan `/api/v1/socialworks/5/` menunjuk satu data. GET membaca, POST membuat, PUT mengganti representasi data, PATCH mengubah sebagian field, dan DELETE menghapus. Mengembalikan JSON saja belum cukup untuk disebut RESTful: API juga perlu memiliki resource dan URL yang jelas serta penggunaan method HTTP yang konsisten. PUT cocok ketika klien mengirim representasi lengkap untuk mengganti data; PATCH cocok untuk perubahan sebagian, misalnya hanya mengubah judul.
+
+2. Serializer DRF mengubah objek model menjadi data yang dapat dikirim sebagai response, dan memvalidasi input sebelum data disimpan. `SocialWorkSerializer` juga menetapkan field yang boleh ditampilkan, membersihkan input teks, dan membuat informasi star menjadi read-only. Dibandingkan merakit dictionary manual dengan `JsonResponse`, serializer membuat representasi dan validasi lebih terpusat serta dapat dipakai kembali pada beberapa view.
+
+3. Autentikasi itu tentang siapa yang mengirim request, sedangkan otorisasi tentang apa yang boleh dilakukan user tersebut. Pada proyek ini, autentikasi session mengenali akun dan permission class memeriksa perannya. Hak akses harus diperiksa di server karena pengguna dapat mengirim request langsung tanpa memakai tombol pada halaman. Menyembunyikan tombol hanya mengubah tampilan, bukan mencegah request yang tidak diizinkan.
+
+4. Dengan `SessionAuthentication`, browser mengirim cookie session secara otomatis. Token CSRF membantu server memastikan bahwa request yang mengubah data memang berasal dari halaman yang berhak, bukan request lintas situs yang memanfaatkan session pengguna. `force_authenticate` menetapkan pengguna secara langsung untuk pengujian permission, tetapi melewati proses login session dan pemeriksaan CSRF. Karena itu, pengujian CSRF menggunakan `APIClient(enforce_csrf_checks=True)` dan `.login()`.
+
+#### Dokumentasi & AI Disclosure
+
+Tools yang digunakan: ChatGPT dan OpenCode.
+
+Strategi penggunaan: saya mengerjakan Tugas 6 secara bertahap dengan pola Tutorial 07. Setelah mengubah satu bagian, saya meminta pemeriksaan sebelum berpindah ke bagian berikutnya, lalu menjalankan test dan system check untuk memeriksa hasilnya.
+
+Bagian yang dibantu AI: memahami checklist Tugas 6 dan memetakan model SocialWork ke pola serializer, permission, API view, URL, test, dan integrasi halaman DRF. AI juga membantu meninjau test serta perubahan JavaScript/template, dan menjelaskan error yang ditemukan.
+
+Keterbatasan dan pemeriksaan manual: saran AI tetap perlu dibandingkan dengan model, field, dan struktur proyek yang sebenarnya. Saya memeriksa field SocialWork, memperbaiki penggunaan field yang tidak ada, dan menjalankan test. Saya juga perlu menguji sendiri
+operasi halaman sebagai pengunjung, pengguna biasa, Editor, dan superuser sebelum mengumpulkan tugas.
+
+Prompt/chat log: https://chatgpt.com/share/6af1d7a8-edcc-83ec-9ee8-3fcf51a12cd8
