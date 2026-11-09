@@ -150,7 +150,7 @@ class ProjectAPITest(APITestCase):
 
 # Memastikan kontrak API SocialWork, hak akses tiap peran, validasi, dan CSRF.
 class SocialWorkAPITest(APITestCase):
-    # Database test kosong, jadi grup Editor harus dibuat oleh test sendiri
+    # Siapkan akun dan data awal untuk setiap test.
     def setUp(self):
         self.owner = User.objects.create_superuser(
             username="owner", password="test-password", email="owner@example.com",
@@ -172,7 +172,6 @@ class SocialWorkAPITest(APITestCase):
             "year": 2025,
         }
 
-    # Pastikan request yang ditolak tidak mengubah atau menambah data
     def test_public_list_detail_and_search(self):
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -195,6 +194,7 @@ class SocialWorkAPITest(APITestCase):
         self.assertEqual(response.data["description"], "An insightful volunteering")
         self.assertEqual(self.client.delete(new_url).status_code, status.HTTP_204_NO_CONTENT)
 
+    # Pastikan request yang ditolak tidak mengubah atau menambah data
     def test_non_owner_cannot_write(self):
         self.client.force_authenticate(user=self.visitor)
         response = self.client.post(self.list_url, self.payload, format="json")
