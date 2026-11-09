@@ -7,4 +7,7 @@ urlpatterns = [
     path("projects/", api_views.project_list, name="project-list"),
     path("projects/<int:project_id>/", api_views.project_detail, name="project-detail"),
     path("projects/<int:project_id>/star/", api_views.project_star, name="project-star"),
+    path("socialworks/", api_views.socialwork_list, name="socialwork-list"),
+    path("socialworks/<int:socialwork_id>/", api_views.socialwork_detail, name="socialwork-detail"),
+    path("socialworks/<int:socialwork_id>/star/", api_views.socialwork_star, name="socialwork-star"),
 ]
