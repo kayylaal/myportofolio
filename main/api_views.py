@@ -1,8 +1,7 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import (
-    api_view, authentication_classes, permission_classes,
+    api_view, permission_classes,
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -13,7 +12,6 @@ from main.serializers import ProjectSerializer, SocialWorkSerializer
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsPortfolioOwnerOrEditorOrReadOnly])
 def project_list(request):
     if request.method in ("GET", "HEAD"):
@@ -33,7 +31,6 @@ def project_list(request):
 
 # Daftar dan tambah SocialWork, pencarian judul diproses lewat query parameter
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsPortfolioOwnerOrEditorOrReadOnly])
 def socialwork_list(request):
     if request.method in ("GET", "HEAD"):
@@ -52,7 +49,6 @@ def socialwork_list(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsPortfolioOwnerOrEditorOrReadOnly])
 def project_detail(request, project_id):
     project = get_object_or_404(
@@ -76,7 +72,6 @@ def project_detail(request, project_id):
 
 # Membaca, mengubah, atau menghapus satu SocialWork
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsPortfolioOwnerOrEditorOrReadOnly])
 def socialwork_detail(request, socialwork_id):
     socialwork = get_object_or_404(
@@ -99,7 +94,6 @@ def socialwork_detail(request, socialwork_id):
     return Response(serializer.data)
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def project_star(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
@@ -112,7 +106,6 @@ def project_star(request, project_id):
 
 # Toggle star SocialWork untuk pengguna yang sedang login
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def socialwork_star(request, socialwork_id):
     socialwork = get_object_or_404(SocialWork, pk=socialwork_id)
@@ -122,3 +115,10 @@ def socialwork_star(request, socialwork_id):
         socialwork.starred_by.add(request.user)
     serializer = SocialWorkSerializer(socialwork, context={"request": request})
     return Response(serializer.data)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_logout(request):
+    if request.auth is not None:
+        request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
