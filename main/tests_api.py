@@ -97,7 +97,7 @@ class ProjectAPITest(APITestCase):
 
     def test_guest_cannot_write(self):
         response = self.client.post(self.list_url, self.payload, format="json")
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_owner_can_replace_with_put(self):
         self.client.force_authenticate(user=self.owner)
@@ -247,9 +247,9 @@ class SocialWorkAPITest(APITestCase):
 
     def test_guest_cannot_write(self):
         response = self.client.post(self.list_url, self.payload, format="json")
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         response = self.client.post(self.star_url)
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(SocialWork.objects.count(), 1)
 
     def test_owner_can_replace_with_put(self):
